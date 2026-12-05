@@ -1,0 +1,184 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-padding-top: calc(var(--header-h) + env(safe-area-inset-top, 0px));
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  color: var(--ink);
+  font: 16px/1.5 var(--font-body);
+  background:
+    radial-gradient(1200px 500px at 10% -10%, rgba(20, 122, 128, 0.16), transparent 55%),
+    radial-gradient(900px 420px at 90% 0%, rgba(196, 122, 26, 0.12), transparent 50%),
+    linear-gradient(180deg, var(--bg) 0%, var(--bg-2) 100%);
+  background-attachment: fixed;
+}
+
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.35;
+  background-image:
+    linear-gradient(rgba(11, 79, 84, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(11, 79, 84, 0.04) 1px, transparent 1px);
+  background-size: 28px 28px;
+  z-index: -1;
+}
+
+:root[data-theme="dark"] body::before,
+:root:not([data-theme="light"]) body::before {
+  opacity: 0.18;
+}
+
+main {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 20px 18px 88px;
+  animation: rise 0.45s ease both;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+  font-weight: 650;
+  line-height: 1.2;
+  color: var(--ink);
+}
+
+h1 {
+  font-size: clamp(1.8rem, 3vw, 2.4rem);
+  margin: 8px 0 12px;
+}
+
+h2 {
+  font-size: 1.35rem;
+  margin: 28px 0 10px;
+}
+
+h3 {
+  font-size: 1.05rem;
+  margin: 0 0 6px;
+}
+
+p {
+  margin: 0 0 10px;
+}
+
+a {
+  color: var(--brand-2);
+}
+
+.mut {
+  color: var(--mut);
+  font-size: 0.92rem;
+}
+
+.err {
+  color: var(--neg);
+  font-size: 0.92rem;
+  min-height: 1.2em;
+}
+
+button,
+select,
+input,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 3px solid var(--brand);
+  outline-offset: 2px;
+}
+
+.skip-link {
+  position: absolute;
+  left: 12px;
+  top: -48px;
+  z-index: 1000;
+  padding: 10px 14px;
+  background: var(--brand);
+  color: #fff;
+  border-radius: var(--radius-sm);
+  text-decoration: none;
+  font-weight: 700;
+}
+
+.skip-link:focus {
+  top: 12px;
+}
+
+input,
+select,
+textarea {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  min-height: 44px;
+  max-width: 100%;
+}
+
+input[type="text"],
+input[type="email"],
+input[type="password"],
+input[type="search"],
+textarea {
+  width: 100%;
+  display: block;
+  margin: 6px 0 8px;
+}
+
+textarea {
+  min-height: 88px;
+  resize: vertical;
+}
+
+label:not(.check) {
+  display: block;
+  font-weight: 600;
+  margin-top: 8px;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes barfill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
