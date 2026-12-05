@@ -197,6 +197,7 @@ window.UG = window.UG || {};
 
     UG.U.forEach(function (u, ui) {
       UG.ASPECTS.forEach(function (a, j) {
+        if (a === "dorm" && !u.dorm) return;
         var count = u.id === "D" ? (j < 1 ? 2 : 1) : 3;
         for (var n = 0; n < count; n++) {
           var r = Math.max(

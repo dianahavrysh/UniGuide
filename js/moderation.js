@@ -116,7 +116,8 @@ window.UG = window.UG || {};
             trusted: true,
             status: "published",
             tags: [],
-            useful: 0
+            useful: 0,
+            usefulBy: []
           });
         }
         if (item.by || (item.payload && item.payload.by)) {

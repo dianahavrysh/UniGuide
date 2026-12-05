@@ -68,14 +68,13 @@ window.UG = window.UG || {};
       div.innerHTML = tray;
       document.body.appendChild(div);
     }
+    document.querySelectorAll(".onboard").forEach(function (el) {
+      el.remove();
+    });
     if (UG.V.showOnboard && s && !UG.state.P.onboardingDone[s.e]) {
       var ob = document.createElement("div");
-      ob.id = "onboard-root";
       ob.innerHTML = UG.onboardingHtml();
-      document.body.appendChild(ob.firstChild);
-    } else {
-      var old = document.querySelector(".onboard");
-      if (old) old.remove();
+      if (ob.firstChild) document.body.appendChild(ob.firstChild);
     }
   }
 

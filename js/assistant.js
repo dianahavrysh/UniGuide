@@ -53,12 +53,222 @@ window.UG = window.UG || {};
     );
   };
 
+  UG.isSubjectQuery = function (q) {
+    var t = (q || "").toLowerCase();
+    if (/університет|заклад|гуртожит|деканат|вартість навчання|викладач/.test(t))
+      return false;
+    return /вибірковий|вибірков|предмет|курс/.test(t);
+  };
+
+  UG.isTeacherQuery = function (q) {
+    var t = (q || "").toLowerCase();
+    if (/гуртожит|деканат|вартість навчання|вибірковий|предмет/.test(t))
+      return false;
+    return /викладач/.test(t);
+  };
+
+  UG.askElectives = function (q, sess) {
+    var t = (q || "").toLowerCase();
+    var wantEasy = /легш|навантаж|нескладн/.test(t);
+    var wantUseful = /корисн|практик/.test(t) || !wantEasy;
+    var pool = UG.state.SB.filter(function (x) {
+      if (x.archived || x.type !== "elective") return false;
+      if (sess && sess.r === "student" && sess.u) return x.u === sess.u;
+      return true;
+    });
+    var scored = pool
+      .map(function (x) {
+        var L = UG.trustedReviews(UG.state.R).filter(function (r) {
+          return r.k === "s" && r.o === x.id;
+        });
+        var load = L.filter(function (r) {
+          return r.a === "load";
+        });
+        var use = L.filter(function (r) {
+          return r.a === "usefulness";
+        });
+        var all = L;
+        var loadAvg = UG.avg(load.length ? load : all);
+        var useAvg = UG.avg(use.length ? use : all);
+        var score;
+        if (wantEasy && wantUseful) score = (loadAvg + useAvg) / 2;
+        else if (wantEasy) score = loadAvg;
+        else score = useAvg;
+        return {
+          x: x,
+          L: L,
+          loadAvg: loadAvg,
+          useAvg: useAvg,
+          score: score,
+          uni: UG.U.filter(function (u) {
+            return u.id === x.u;
+          })[0]
+        };
+      })
+      .filter(function (row) {
+        return row.L.length > 0;
+      })
+      .sort(function (a, b) {
+        return b.score - a.score || b.L.length - a.L.length;
+      });
+
+    var scopeNote =
+      sess && sess.r === "student" && sess.u
+        ? "вибіркові вашого університету"
+        : "вибіркові курси з відгуками";
+    var aspects = [];
+    if (wantEasy) aspects.push("навантаження (вище = легше за відгуками)");
+    if (wantUseful) aspects.push("корисність");
+    var h =
+      '<p class="mut">Враховано: ' +
+      aspects.join(", ") +
+      " · " +
+      scopeNote +
+      '. <button class="btn ghost sm" data-act="howCalc">Як це розраховано</button></p>';
+    if (!scored.length) {
+      return (
+        h +
+        '<p class="mut">Немає вибіркових курсів із відгуками' +
+        (sess && sess.r === "student"
+          ? " для вашого університету. Увійдіть як студент іншого закладу або перегляньте каталог."
+          : ".") +
+        "</p>"
+      );
+    }
+    h += scored
+      .slice(0, 5)
+      .map(function (row, i) {
+        var uniName = row.uni ? row.uni.n : row.x.u;
+        return (
+          '<div class="card"><h3>' +
+          (i + 1) +
+          '. <a href="#subj-' +
+          row.x.id +
+          '">' +
+          UG.E(row.x.n) +
+          "</a> · " +
+          UG.f1(row.score) +
+          " з 5</h3>" +
+          '<p class="mut">' +
+          UG.E(uniName) +
+          " · навантаження " +
+          UG.f1(row.loadAvg) +
+          " · корисність " +
+          UG.f1(row.useAvg) +
+          " · " +
+          row.L.length +
+          " відгуків</p>" +
+          '<button class="btn ghost sm" data-act="flagAssist">Це неточно</button></div>'
+        );
+      })
+      .join("");
+    return (
+      h +
+      '<p class="mut">Це зведення відгуків про предмети, а не офіційний рейтинг курсів.</p>'
+    );
+  };
+
+  UG.askTeachers = function (q, sess) {
+    var unis = UG.U.filter(function (u) {
+      if (sess && sess.r === "student" && sess.u) return u.id === sess.u;
+      return true;
+    });
+    var rows = unis
+      .map(function (u) {
+        var teachers = UG.state.T.filter(function (t) {
+          return t.u === u.id;
+        })
+          .map(function (t) {
+            var L = UG.trustedReviews(UG.state.R).filter(function (r) {
+              return r.k === "t" && r.o === t.id;
+            });
+            return { t: t, L: L, score: UG.avg(L) };
+          })
+          .filter(function (row) {
+            return row.L.length > 0;
+          });
+        if (!teachers.length) return null;
+        teachers.sort(function (a, b) {
+          return b.score - a.score || b.L.length - a.L.length;
+        });
+        var best = teachers[0];
+        var worst = teachers[teachers.length - 1];
+        var avg =
+          teachers.reduce(function (s, row) {
+            return s + row.score;
+          }, 0) / teachers.length;
+        var reviews = teachers.reduce(function (s, row) {
+          return s + row.L.length;
+        }, 0);
+        return {
+          u: u,
+          avg: avg,
+          best: best,
+          worst: worst,
+          count: teachers.length,
+          reviews: reviews
+        };
+      })
+      .filter(Boolean)
+      .sort(function (a, b) {
+        return b.avg - a.avg;
+      });
+
+    var h =
+      '<p class="mut">Враховано: середній бал викладачів університету, найвищий і найнижчий. <button class="btn ghost sm" data-act="howCalc">Як це розраховано</button></p>';
+    if (!rows.length) {
+      return h + '<p class="mut">Немає викладачів із відгуками.</p>';
+    }
+    h += rows
+      .map(function (row, i) {
+        return (
+          '<div class="card"><h3>' +
+          (i + 1) +
+          '. <a href="#uni-' +
+          row.u.id +
+          '">' +
+          UG.E(row.u.n) +
+          "</a></h3>" +
+          "<p>Середній бал викладачів: <b>" +
+          UG.f1(row.avg) +
+          "</b> з 5 · " +
+          row.count +
+          " викладачів · " +
+          row.reviews +
+          " відгуків</p>" +
+          '<p class="mut">Найвищий: <a href="#teach-' +
+          row.best.t.id +
+          '">' +
+          UG.E(row.best.t.n) +
+          "</a> · " +
+          UG.f1(row.best.score) +
+          "</p>" +
+          '<p class="mut">Найнижчий: <a href="#teach-' +
+          row.worst.t.id +
+          '">' +
+          UG.E(row.worst.t.n) +
+          "</a> · " +
+          UG.f1(row.worst.score) +
+          "</p>" +
+          '<button class="btn ghost sm" data-act="flagAssist">Це неточно</button></div>'
+        );
+      })
+      .join("");
+    return (
+      h +
+      '<p class="mut">Це зведення відгуків про викладачів за університетами.</p>'
+    );
+  };
+
   UG.ask = function (q) {
     var t = q.toLowerCase();
+    if (UG.isTeacherQuery(t)) return UG.askTeachers(q, UG.state.P.sess);
+    if (UG.isSubjectQuery(t)) return UG.askElectives(q, UG.state.P.sess);
+
     var w = [];
     var c = null;
     if (/ціна|дешев|вартість|бюджет|гроші|коштує/.test(t)) w.push("cost");
-    if (/викладач|навчан|якість|практик/.test(t)) w.push("teach");
+    if (/навчан|якість|практик|викладан/.test(t)) w.push("teach");
     if (/гуртожит|житл/.test(t)) w.push("dorm");
     if (/деканат|організ|документ|довідк/.test(t)) w.push("admin");
     if (!w.length) w = ["gen"];
@@ -190,6 +400,7 @@ window.UG = window.UG || {};
       [
         "Дешевий університет із добрим гуртожитком",
         "Найкраще викладання",
+        "Кращі викладачі",
         "Де зручний деканат у Києві",
         "Який вибірковий курс легший, але корисний?"
       ]
@@ -213,7 +424,7 @@ window.UG = window.UG || {};
     if (UG.V.lim) h += UG.plusBox();
     if (UG.V.how)
       h +=
-        '<div class="card"><h3>Як це розраховано</h3><p>Середнє з відгуків із статусом «довірений» за обраними темами. Заклади з &lt;10 відгуків не ранжуємо. Тариф університету не впливає.</p></div>';
+        '<div class="card"><h3>Як це розраховано</h3><p>Для університетів — середнє з довірених відгуків за темами; заклади з &lt;10 відгуків не ранжуємо. Для викладачів — середній бал усіх викладачів ЗВО, плюс імена з найвищим і найнижчим рейтингом. Для вибіркових — навантаження та корисність. Тариф університету не впливає.</p></div>';
     return h + (UG.V.ans ? '<div id="ans">' + UG.V.ans + "</div>" : "");
   };
 
@@ -223,42 +434,6 @@ window.UG = window.UG || {};
       var q = a === "ask" ? d.v : (UG.$("#aq").value || "").trim();
       var c = UG.state.P.uses[s.e] || 0;
       if (!q) return true;
-      if (/вибірковий|легший/.test(q.toLowerCase()) && s.r === "student") {
-        if (!UG.hasPlus(s.e) && c >= 3) {
-          UG.V.lim = 1;
-          UG.V.ans = "";
-          return true;
-        }
-        UG.V.lim = 0;
-        UG.state.P.uses[s.e] = c + 1;
-        var electives = UG.state.SB.filter(function (x) {
-          return x.u === s.u && x.type === "elective" && !x.archived;
-        });
-        UG.V.ans =
-          "<h2>" +
-          UG.E(q) +
-          "</h2>" +
-          electives
-            .map(function (x) {
-              var L = UG.trustedReviews(UG.state.R).filter(function (r) {
-                return r.k === "s" && r.o === x.id;
-              });
-              return (
-                '<div class="card"><h3><a href="#subj-' +
-                x.id +
-                '">' +
-                UG.E(x.n) +
-                "</a></h3><p>" +
-                UG.st(UG.avg(L)) +
-                " · " +
-                L.length +
-                " відгуків</p></div>"
-              );
-            })
-            .join("") || '<p class="mut">Немає вибіркових із даними.</p>';
-        UG.save();
-        return true;
-      }
       if (!UG.hasPlus(s.e) && c >= 3) {
         UG.V.lim = 1;
         UG.V.ans = "";

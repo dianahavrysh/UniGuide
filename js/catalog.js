@@ -16,6 +16,7 @@ window.UG = window.UG || {};
       );
     },
     dorm: function (u) {
+      if (!u.dorm) return null;
       return UG.avg(UG.ur(u.id, "dorm"));
     },
     admin: function (u) {
@@ -51,7 +52,7 @@ window.UG = window.UG || {};
       "</b></span><span>Викладачі <b>" +
       UG.f1(UG.K.teachers(u)) +
       "</b></span><span>Гуртожиток <b>" +
-      UG.f1(UG.K.dorm(u)) +
+      (u.dorm ? UG.f1(UG.K.dorm(u)) : "немає") +
       "</b></span><span>Організація <b>" +
       UG.f1(UG.K.admin(u)) +
       "</b></span>" +
@@ -185,7 +186,7 @@ window.UG = window.UG || {};
       if (u.p > mx) return false;
       if (ci !== "Усі" && u.c !== ci) return false;
       if (sp !== "Усі" && u.specs.indexOf(sp) === -1) return false;
-      if (UG.V.dormOnly && !u.dorm) return false;
+      if ((UG.V.dormOnly || so === "dorm") && !u.dorm) return false;
       return true;
     }).sort(function (a, b) {
       return UG.ok(b.id) - UG.ok(a.id) || UG.K[so](b) - UG.K[so](a);
@@ -324,22 +325,29 @@ window.UG = window.UG || {};
         (UG.ok(id) ? "" : " (потрібно 10 для висновків)") +
         (UG.state.P.extended[id] ? " · розширений профіль" : "") +
         "</p>" +
-        UG.ASPECTS.map(function (a) {
-          var l = UG.ur(id, a);
-          return (
-            '<div class="bar"><span>' +
-            UG.AN[a] +
-            '</span><i><u style="width:' +
-            UG.avg(l) * 20 +
-            '%"></u></i><span>' +
-            UG.f1(UG.avg(l)) +
-            " · " +
-            l.length +
-            " · " +
-            UG.fd(UG.last(l)) +
-            "</span></div>"
-          );
-        }).join("") +
+        UG.ASPECTS.filter(function (a) {
+          return a !== "dorm" || u.dorm;
+        })
+          .map(function (a) {
+            var l = UG.ur(id, a);
+            return (
+              '<div class="bar"><span>' +
+              UG.AN[a] +
+              '</span><i><u style="width:' +
+              UG.avg(l) * 20 +
+              '%"></u></i><span>' +
+              UG.f1(UG.avg(l)) +
+              " · " +
+              l.length +
+              " · " +
+              UG.fd(UG.last(l)) +
+              "</span></div>"
+            );
+          })
+          .join("") +
+        (u.dorm
+          ? ""
+          : '<p class="mut">Гуртожитку в каталозі немає.</p>') +
         "</div>" +
         (themes
           ? "<h2>Повторювані теми</h2><div class=\"card\">" + themes + "</div>"

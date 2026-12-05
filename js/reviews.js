@@ -94,22 +94,34 @@ window.UG = window.UG || {};
           "</div>"
         : "") +
       (function () {
-        var canVote =
-          x.k !== "u" &&
-          (!s || (s.r !== "uni" && s.r !== "moderator" && s.r !== "admin"));
+        var roleOk =
+          !s || (s.r !== "uni" && s.r !== "moderator" && s.r !== "admin");
+        var canSeeUseful = x.k !== "u" && roleOk;
+        var voted =
+          !!(s && (x.usefulBy || []).indexOf(s.e) > -1);
         var acts = '<div class="row">';
-        if (canVote) {
-          acts +=
-            '<button class="btn ghost sm" data-act="useful" data-i="' +
-            x.i +
-            '">Корисний (' +
-            (x.useful || 0) +
-            ")</button>";
-          if (s) {
+        if (canSeeUseful) {
+          if (s && !mine) {
+            if (voted) {
+              acts +=
+                '<button class="btn ghost sm" disabled aria-pressed="true">Корисний (' +
+                (x.useful || 0) +
+                ")</button>";
+            } else {
+              acts +=
+                '<button class="btn ghost sm" data-act="useful" data-i="' +
+                x.i +
+                '">Корисний (' +
+                (x.useful || 0) +
+                ")</button>";
+            }
             acts +=
               '<button class="btn ghost sm" data-act="report" data-i="' +
               x.i +
               '">Поскаржитись</button>';
+          } else if ((x.useful || 0) > 0) {
+            acts +=
+              '<span class="mut">Корисний: ' + (x.useful || 0) + "</span>";
           }
         } else if (x.k !== "u" && (x.useful || 0) > 0) {
           acts +=
@@ -300,6 +312,7 @@ window.UG = window.UG || {};
         status: status,
         tags: tags || [],
         useful: 0,
+        usefulBy: [],
         sem: sem,
         createdDay: day,
         hour: hourBucket,
@@ -380,13 +393,27 @@ window.UG = window.UG || {};
       return true;
     }
     if (a === "useful") {
+      if (!s) {
+        UG.toast("Увійдіть, щоб відмітити корисний відгук");
+        return true;
+      }
+      if (s.r === "uni" || s.r === "moderator" || s.r === "admin") return true;
       var rev = UG.state.R.filter(function (x) {
         return x.i === +d.i;
       })[0];
-      if (rev) {
-        rev.useful = (rev.useful || 0) + 1;
-        UG.save();
+      if (!rev || rev.k === "u") return true;
+      if (rev.by === s.e) {
+        UG.toast("Не можна голосувати за власний відгук");
+        return true;
       }
+      rev.usefulBy = rev.usefulBy || [];
+      if (rev.usefulBy.indexOf(s.e) > -1) {
+        UG.toast("Ви вже відмітили цей відгук");
+        return true;
+      }
+      rev.usefulBy.push(s.e);
+      rev.useful = (rev.useful || 0) + 1;
+      UG.save();
       return true;
     }
     if (a === "report") {
